@@ -100,6 +100,9 @@ union ctlHR
 };
 
 void modbus_start();
+void refreshInpReg16b(uint16_t data, uint16_t addr);
+uint16_t copyInpReg16b( uint16_t addr);
+
 void refresh_input_regs(int32_t* data, uint16_t start_addr, uint16_t stop_addr);
 void copy_input_regs(int32_t* data, uint16_t start_addr, uint16_t stop_addr);
 void setControlHR(uint16_t val);

@@ -172,6 +172,17 @@ void timeRefreshed()
 {
     rcvTime.byte = 0;
 }
+
+void refreshInpReg16b(uint16_t data, uint16_t addr)
+{
+    input_regs[addr] = data;
+}
+
+uint16_t copyInpReg16b( uint16_t addr)
+{
+    return input_regs[addr];
+}
+
 void refresh_input_regs(int32_t* data, uint16_t start_addr, uint16_t stop_addr)
 {
     unsigned int key = irq_lock(); 
@@ -186,12 +197,10 @@ void refresh_input_regs(int32_t* data, uint16_t start_addr, uint16_t stop_addr)
         uint16_t low_word  = (uint16_t)(val & 0xFFFF);       // Младшее слово (например, 0x5AC1)
         uint16_t high_word = (uint16_t)((val >> 16) & 0xFFFF); // Старшее слово (например, 0x0006)
         
-        // Вычисляем базовый индекс в массиве регистров Modbus
-        // Каждое 32-битное число занимает ровно ДВА 16-битных регистра
         uint16_t mb_index = (start_addr + i) * 2;
-        // КРИТИЧЕСКИЙ ШАГ: записываем СТАРШЕЕ слово первым!
-        input_regs[mb_index]     = high_word; // Сначала идет 0x0006
-        input_regs[mb_index + 1] = low_word;  // Затем идет 0x5AC1
+       
+        input_regs[mb_index]     = high_word;
+        input_regs[mb_index + 1] = low_word; 
     }
     
     irq_unlock(key);  
@@ -615,9 +624,9 @@ void modbus_start()
     statusInpR ir;
     ir.word = 0x5f;
     input_regs[IR_STATUS] = ir.word;
-    input_regs[IR_BRD_INFO] = 0x0001;///
+    input_regs[IR_BRD_INFO] = 0x0000;///
     input_regs[IR_PROBE_INFO]  = 0x0110;///
-    input_regs[IR_FW_VERSION]  = 0x000C;///
+    input_regs[IR_FW_VERSION]  = 0x00BF;///
     input_regs[IR_IFC_VERSION]  = 0x0000;///
     holding_regs[HR_CONTROL] = 0x1F;
     

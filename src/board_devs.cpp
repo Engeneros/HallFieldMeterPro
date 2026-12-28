@@ -8,7 +8,13 @@ static const struct gpio_dt_spec green_spec = GPIO_DT_SPEC_GET(DT_NODELABEL(led_
 static const struct gpio_dt_spec extyellow_spec = GPIO_DT_SPEC_GET(DT_NODELABEL(led_yellowext), gpios);
 static const struct gpio_dt_spec extambr_spec = GPIO_DT_SPEC_GET(DT_NODELABEL(led_ambrext), gpios);
 static const struct gpio_dt_spec dr_dbl_spec = GPIO_DT_SPEC_GET(DT_NODELABEL(dr_dbl), gpios);
+static const struct gpio_dt_spec hscurron_spec = GPIO_DT_SPEC_GET(DT_NODELABEL(hscurr_on), gpios);
 
+GPO* getHSCurrCtlPin()
+{
+    static GPO currOn(hscurron_spec); 
+    return &currOn;
+}
 
 GPO* getDRDoubler()
 {
@@ -136,19 +142,19 @@ enum EXT_MUX_CAHNS
 
 AbstractADC* getFieldMeterL()
 {
-    static ADS1234 ad = ADS1234(&adPinsCtl, AD_CH_HALL_LEFT, PGA_X2, EXT_MUX_TEMP, AD_FAST, 2.0 );
+    static ADS1234 ad = ADS1234(&adPinsCtl, AD_CH_HALL_LEFT, PGA_X1, EXT_MUX_TEMP, AD_FAST, 1.0 );
     return (AbstractADC*) &ad;
 }
 
 AbstractADC* getFieldMeterR()
 {
-    static ADS1234 ad = ADS1234(&adPinsCtl, AD_CH_HALL_RIGHT, PGA_X2, EXT_MUX_TEMP, AD_FAST, 2.0 );
+    static ADS1234 ad = ADS1234(&adPinsCtl, AD_CH_HALL_RIGHT, PGA_X1, EXT_MUX_TEMP, AD_FAST, 1.0 );
     return (AbstractADC*) &ad;
 }
 
 AbstractADC* getCurrentMeter()
 {
-    static ADS1234 ad = ADS1234(&adPinsCtl, AD_CH_HALL_CURRENT , PGA_X2, EXT_MUX_TEMP, AD_FAST, 2.0 );
+    static ADS1234 ad = ADS1234(&adPinsCtl, AD_CH_HALL_CURRENT , PGA_X1, EXT_MUX_TEMP, AD_FAST, 1.0 );
     return (AbstractADC*) &ad;
 }
 
@@ -160,18 +166,18 @@ AbstractADC* getTemperatureMeter()
 
 AbstractADC* getZeroMeter()
 {
-    static ADS1234 ad = ADS1234(&adPinsCtl, AD_CH_EXT_MUX, PGA_X2, EXT_MUX_ZERO, AD_FAST, 2.0 );
+    static ADS1234 ad = ADS1234(&adPinsCtl, AD_CH_EXT_MUX, PGA_X1, EXT_MUX_ZERO, AD_FAST, 1.0 );
     return (AbstractADC*) &ad;
 }
 AbstractADC* getRefPlusMeter()
 {
-    static ADS1234 ad = ADS1234(&adPinsCtl, AD_CH_EXT_MUX, PGA_X2, EXT_MUX_PLUS, AD_FAST, 2.0 );
+    static ADS1234 ad = ADS1234(&adPinsCtl, AD_CH_EXT_MUX, PGA_X1, EXT_MUX_PLUS, AD_FAST, 1.0 );
     return (AbstractADC*) &ad;
 }
 
 AbstractADC* getRefMinusMeter()
 {
-    static ADS1234 ad = ADS1234(&adPinsCtl, AD_CH_EXT_MUX, PGA_X2, EXT_MUX_MINUS, AD_FAST, 2.0 );
+    static ADS1234 ad = ADS1234(&adPinsCtl, AD_CH_EXT_MUX, PGA_X1, EXT_MUX_MINUS, AD_FAST, 1.0 );
     return (AbstractADC*) &ad;
 }
 
@@ -185,8 +191,8 @@ AdcSequencer* getAdcSequencer()
     {
         isCreated = true;
         printk("--------Sequencer Created----------\n");      
-        adcSqr.addChan( getFieldMeterL(), HALL_SENS_L, 1, -192, 1.0);//Prob5#9
-        adcSqr.addChan( getFieldMeterR(), HALL_SENS_R, 1, 10, 1.0);//////Prob5#10
+        adcSqr.addChan( getFieldMeterL(), HALL_SENS_L, 1, 0, 1.0);//Prob5#9
+        adcSqr.addChan( getFieldMeterR(), HALL_SENS_R, 1, 0, 1.0);//////Prob5#10
         adcSqr.addChan( getCurrentMeter(), HALL_CURRENT, 1, 0, 5.0);
         adcSqr.addChan( getTemperatureMeter(), TEMPERATURE, 2, 1106000, MGRADUS_VS_MKV);
         adcSqr.addChan(getZeroMeter(),CLB_NULL, 1, 0, 1.0);

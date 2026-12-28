@@ -4,6 +4,10 @@
 #include <zephyr/sys/printk.h>
 #include "board_devs.hpp"
 #include "mbs.hpp"
+#define SHIFT_COMPENSATION
+//#define  SINGLE_CHAN_ACQ  HALL_SENS_L
+//#define  SINGLE_CHAN_ACQ  HALL_CURRENT
+//#define  SINGLE_CHAN_ACQ  TEMPERATURE
 
 //static struct k_mutex adc_rd;
 struct k_spinlock AdcSequencer::adc_lock;
@@ -30,7 +34,7 @@ isCalibrateDone(true), isRunning (false)
   //  gpio_pin_interrupt_configure_dt(&ctrl->adDtRdy, GPIO_INT_EDGE_TO_ACTIVE);
     isRunning = false; // Обязательно инициализируем!
     tm = getBrdTime();
-    k_mutex_init(&adc_rd); 
+//    k_mutex_init(&adc_rd); 
     sampleTime = tm->getTime();
     for (int chan = 0; chan < ACQ_CHAN_NUM; ++chan)
     {
@@ -44,7 +48,8 @@ isCalibrateDone(true), isRunning (false)
         vReference = temp;
     else        
         vReference = 400000.0;
-}
+    onChann = 0xFF;// All ADC channels will be polled.
+}    
 
 bool AdcSequencer::isClbDone()
 {
@@ -125,65 +130,84 @@ void AdcSequencer::calibrateStart()
 
 
 void AdcSequencer::acq()
+
 {
     int32_t summ;
     int err;
     int count;
     AbstractADC* currChan;
+
  //   static int cnt = 0;
-    for (int ch = HALL_SENS_L;  ch <  ACQ_CHAN_NUM; ++ch)
+    for(int n = 0; n < 1000; ++n)
     {
- //       int ch = HALL_SENS_R;
-        currChan = chanSet[ch];
-        if (currChan != nullptr)
+        for (int ch = HALL_SENS_L;  ch <= TEMPERATURE; ++ch)
         {
-            currChan->start();   
-            for(int i = 0; i < TRASH_SAMPLE_NUM; ++i)
+            #ifdef SINGLE_CHAN_ACQ
+            ch = SINGLE_CHAN_ACQ;
+            #endif
+            currChan = chanSet[ch];
+            if (  (currChan != nullptr) && ( (onChann & (1 << ch)) != 0)  )
             {
-                // sequencer goo to sleep and wait negative front from PB15
-                err = k_sem_take(&drdySem, K_MSEC(200));
-                // We remove the callback to avoid processing interrupts from the MISO SPI fronts 
-                gpio_remove_callback(adDataRdy->port, &drdyCbData);
-                if (err == 0)              // 3. Сигнал DRDY прилетел! Говорим каналу вычитать данные по SPI
-                    summ = currChan->getQuants();
-                k_sem_reset(&drdySem);    
-                gpio_add_callback(adDataRdy->port, &drdyCbData);
+                currChan->start(); 
+                k_msleep(5);  
+                for(int i = 0; i < TRASH_SAMPLE_NUM; ++i)
+                {
+                //  while(gpio_pin_get_dt(adDataRdy) == 0)
+                // {                    
+                // }
+                    // sequencer goo to sleep and wait negative front from PB15
+                    err = k_sem_take(&drdySem, K_MSEC(200));
+                    // // We remove the callback to avoid processing interrupts from the MISO SPI fronts 
+                    gpio_remove_callback(adDataRdy->port, &drdyCbData);
+                    if (err == 0)              // 3. Сигнал DRDY прилетел! Говорим каналу вычитать данные по SPI
+                        summ = currChan->getQuants();
+                        //k_msleep(20);
+                    k_sem_reset(&drdySem);    
+                    gpio_add_callback(adDataRdy->port, &drdyCbData);                
+                }
+                count = 0;
+                summ = 0;
+                for(int i = 0; i < SAMPLES_PER_ACQ; ++i)
+                {
+                    // sequencer goo to sleep and wait negative front from PB15
+                    err = k_sem_take(&drdySem, K_MSEC(200));
+                    // We remove the callback to avoid processing interrupts from the MISO SPI fronts 
+                //    gpio_remove_callback(adDataRdy->port, &drdyCbData);
+                    if (err == 0)
+                    // while(gpio_pin_get_dt(adDataRdy) == 0)
+                    // {
+                    // }
+                    {              // DRDY! SPI read
+                        summ  += currChan->getQuants();// - shift_inQ[ch];
+                        #ifdef SHIFT_COMPENSATION 
+                        summ -= shift_inQ[ch];
+                        #endif
+                        ++count;
+                    //    k_msleep(20);
+                    }                
+                    k_sem_reset(&drdySem);    
+                    gpio_add_callback(adDataRdy->port, &drdyCbData);
+                }
+                currChan->stop();
+                cnvNum[ch] = count;
+                cnvSumm[ch] = summ;
+                // k_mutex_lock(&adc_rd, K_FOREVER); 
+                // if(count > 0)
+                // {
+                //    tempVal = uVperQuant[ch]*(static_cast<double>(summ)/static_cast<double>(count));
+                //    tempVal -= static_cast<double>(sensorShift[ch]);
+                //     tempVal *= sensorScale[ch];
+                //     acqData[ch] = static_cast<int32_t>(tempVal);
+                // }
+                // // else 
+                // //     printk("OOPS!!: no valid samples\n"); 
+                // k_mutex_unlock(&adc_rd);                
             }
-            count = 0;
-            summ = 0;
-            for(int i = 0; i < SAMPLES_PER_ACQ; ++i)
-            {
-                // sequencer goo to sleep and wait negative front from PB15
-                err = k_sem_take(&drdySem, K_MSEC(200));
-                 // We remove the callback to avoid processing interrupts from the MISO SPI fronts 
-                gpio_remove_callback(adDataRdy->port, &drdyCbData);
-                if (err == 0)
-                {              // DRDY! SPI read
-                    summ += currChan->getQuants() - shift_inQ[ch];
-                    ++count;
-                }                
-                k_sem_reset(&drdySem);    
-                gpio_add_callback(adDataRdy->port, &drdyCbData);
-            }
-            currChan->stop();
-            cnvNum[ch] = count;
-            cnvSumm[ch] = summ;
-            
-            // k_mutex_lock(&adc_rd, K_FOREVER); 
-            // if(count > 0)
-            // {
-            //    tempVal = uVperQuant[ch]*(static_cast<double>(summ)/static_cast<double>(count));
-            //    tempVal -= static_cast<double>(sensorShift[ch]);
-            //     tempVal *= sensorScale[ch];
-            //     acqData[ch] = static_cast<int32_t>(tempVal);
-            // }
-            // // else 
-            // //     printk("OOPS!!: no valid samples\n"); 
-            // k_mutex_unlock(&adc_rd);                
+    //        k_msleep(10000);
         }
-//        k_msleep(5);
-    }
+}    
 }
+
 
 void AdcSequencer::getClbData(double* uVPerQ)
 {
@@ -249,11 +273,46 @@ void AdcSequencer::clbProc()
         //vReference = 500000uV - voltage from mux calibration chanel
         uVperQuant[ch] =  tempDeltaQ * static_cast<double>(chScaleFactor[ch]);
     }
+    // shift_inQ[HALL_SENS_L] = -555;
+    // shift_inQ[HALL_SENS_R] = -764;
+    // shift_inQ[HALL_CURRENT] = 928;
+    // uVperQuant[HALL_SENS_L] = -416642.0/static_cast<double>(-5592802 - shift_inQ[HALL_SENS_L]); 
+    // uVperQuant[HALL_SENS_R] = -416642.0/static_cast<double>(-5593212 - shift_inQ[HALL_SENS_R]);
+
+    // shift_inQ[HALL_SENS_L] = -2890;
+    // //shift_inQ[HALL_SENS_L] = 54284;
+    // shift_inQ[HALL_SENS_R] = -2756;
+    shift_inQ[HALL_SENS_L] = -2829;
+    shift_inQ[HALL_SENS_R] = -2767;
+
+    shift_inQ[HALL_CURRENT] = -2388;
+    shift_inQ[TEMPERATURE] = -2247;
+
+    uVperQuant[HALL_SENS_L] = (989425.0+989440.0 + 40.0)/(13281556.9);
+    uVperQuant[HALL_SENS_R] = (989425.0+989440.0 +40.0)/(13281622.03);
+
+
+   // uVperQuant[HALL_SENS_L] = 1168310.0/(-7844204.8-static_cast<double>(shift_inQ[HALL_SENS_L]));
+    //uVperQuant[HALL_SENS_R] = 1168310.0/(-7844146.8-static_cast<double>(shift_inQ[HALL_SENS_R]));
+ 
+    // uVperQuant[HALL_SENS_L] = 1046625.0/(7021932.62-static_cast<double>(shift_inQ[HALL_SENS_L]));
+    // uVperQuant[HALL_SENS_L] = 1045933.0/(7017656.93-static_cast<double>(shift_inQ[HALL_SENS_R]));
+    uVperQuant[HALL_CURRENT] = 420305.0/(2818640.224-static_cast<double>(shift_inQ[HALL_CURRENT]));
+    uVperQuant[TEMPERATURE] = 1001090.0/(7388108.1524-static_cast<double>(shift_inQ[TEMPERATURE]));
+
+  
+   // shift_inQ[HALL_CURRENT] = 928;
+  // uVperQuant[HALL_SENS_L] = -416670.0/static_cast<double>(-5591405 - shift_inQ[HALL_SENS_L]);//   // -5548204
+   //uVperQuant[HALL_SENS_L] = -416670.0/static_cast<double>(-5548204 - shift_inQ[HALL_SENS_L]);
+   
+    //uVperQuant[HALL_SENS_R] = -416670.0/static_cast<double>(-5591446 - shift_inQ[HALL_SENS_R]);
+
     printk(" zero shift is %d==%d\n", acqData[0], (acqData[CLB_PLUS - CLB_NULL] + acqData[CLB_MINUS - CLB_NULL])/2);
     printk("%d quants per 1V\n", acqData[CLB_PLUS - CLB_NULL] - acqData[CLB_MINUS - CLB_NULL]);
     setStatRgClbBit();
     isCalibrateDone = true;
 }
+
 
 void AdcSequencer::threadLoop()
 {
@@ -296,7 +355,7 @@ void AdcSequencer::threadLoop()
         }               
         if(autoClbEn && !clbRequest)            
             clbProc();
-        k_msleep(20);            
+ //       k_msleep(20);            
     }
  }
 
@@ -378,8 +437,8 @@ void AdcSequencer::getUVData(int32_t* dataOut)
 
             tmSumm *= uVperQuant[ch];//*(static_cast<double>(cnvSumm[ch])/static_cast<double>(cnvNum[ch]));
             tmSumm /= tmN;
-            tmSumm -= static_cast<double>(sensorShift[ch]);
-            tmSumm *= sensorScale[ch];
+           // tmSumm -= static_cast<double>(sensorShift[ch]);
+//            tmSumm *= sensorScale[ch];
             dataOut[ch] = static_cast<int32_t>(tmSumm);
 //            summ = static_cast<int32_t>(tmSumm);
  //           key = k_spin_lock(&adc_lock);
@@ -491,4 +550,14 @@ void AdcSequencer::autoClbSetT(unsigned int sec)
 unsigned int AdcSequencer::autoClbGetT()
 {
     return autoClbTsec;
+}
+
+void AdcSequencer::switchCnanns(uint8_t onChMask)
+{
+    onChann = onChMask;
+}
+
+uint8_t AdcSequencer::whoWork()
+{
+   return onChann;
 }

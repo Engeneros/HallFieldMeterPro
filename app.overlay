@@ -205,6 +205,10 @@
 			gpios = <&gpiod 9 GPIO_ACTIVE_HIGH>;
 			label = "DR_DBL";
 		};
+	hscurr_on: hscurr-on {
+			gpios = <&gpiod 10 GPIO_ACTIVE_HIGH>;
+			label = "HSCURR_ON";
+		};
 
 	};
 };

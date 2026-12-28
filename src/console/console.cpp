@@ -7,12 +7,12 @@
 //#define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))
 
 static const uint16_t HW_VERSION = 0;
-static const uint16_t FW_VERSION = 15;
+static const uint16_t FW_VERSION = 19;
 static const uint16_t IFC_VERSION = 0;
 static const char HW_DATE [] = "02.26";
-static const char FW_DATE [] = "17.11.26";
+static const char FW_DATE [] = "28.12.26";
 static const char IFC_DATE [] = "02.10.26";
-static const char LAST_EVENTS [] = "ADC in mGs";
+static const char LAST_EVENTS [] = "Channels & current on & Off";
 
 enum CMD_SET
 {
@@ -167,8 +167,9 @@ void Console::get_mVAdcData()
     adcSys->getUVData(adDt);
     for (uint8_t ch = HALL_SENS_L; ch < HALL_CURRENT; ++ch )
         printk("UHall[%d]=%fmV\n", ch, static_cast <double>(adDt[ch]) / 1000.0);
-    printk("Hall Current=%fmA\n", static_cast <double>(adDt[HALL_CURRENT]) / 1000000.0);
-    printk("T Pt1000=%fmC.\n", static_cast <double>(adDt[TEMPERATURE]) / 1000.0);        
+    printk("Hall Current=%fmV\n", static_cast <double>(adDt[HALL_CURRENT]) / 1000.0);
+    printk("T Pt1000=%fmV.\n", static_cast <double>(adDt[TEMPERATURE]) / 1000.0);
+    printk("%d;%d;%d;%d\n", adDt[HALL_SENS_L], adDt[HALL_SENS_R], adDt[HALL_CURRENT], adDt[TEMPERATURE]);       
 }
 
 // void Console::getSAdcData()
@@ -188,7 +189,8 @@ void Console::getAdcData()
     for (uint8_t ch = HALL_SENS_L; ch < HALL_CURRENT; ++ch )
         printk("UHall[%d]=%fGs\n", ch, static_cast <double>(adDt[ch])/1000.0);
     printk("Hall Current=%fmA\n", static_cast <double>(adDt[HALL_CURRENT]) / 1000000.0);
-    printk("T Pt1000=%fmC.\n", static_cast <double>(adDt[TEMPERATURE]) / 1000.0);        
+    printk("T Pt1000=%fmC.\n", static_cast <double>(adDt[TEMPERATURE]) / 1000.0);  
+    printk("%d;%d;%d;%d\n", adDt[HALL_SENS_L], adDt[HALL_SENS_R], adDt[HALL_CURRENT], adDt[TEMPERATURE]);       
 }
 
 void Console::getSAdcData()

@@ -49,6 +49,8 @@ public:
     void autoClbDisable();
     void autoClbSetT(unsigned int sec);
     unsigned int autoClbGetT();
+    void switchCnanns(uint8_t onChMask);
+    uint8_t whoWork();
 private:
    void threadLoop();
    void acq();
@@ -60,7 +62,7 @@ private:
 //   int32_t acqData[ACQ_CHAN_NUM];
    int64_t sampleTime; 
   
-   struct k_mutex adc_rd;
+//   struct k_mutex adc_rd;
    static struct k_spinlock adc_lock;
    struct k_thread threadData;
    K_KERNEL_STACK_MEMBER(threadStack, 2048); 
@@ -74,7 +76,7 @@ private:
    static void drdyGpioCallbackThunk(const struct device *port, struct gpio_callback *cb, uint32_t pins);
    static void threadEntryThunk(void *p1, void *p2, void *p3);
    static const unsigned int  DEFAULT_AUTO_CLB_T = 20;
-   static const unsigned int TRASH_SAMPLE_NUM = 40;
+   static const unsigned int TRASH_SAMPLE_NUM = 10;
    static const unsigned int SAMPLES_PER_ACQ = 16;
 
     int acqCycCnt;
@@ -89,6 +91,7 @@ private:
     int32_t cnvNum[ACQ_CHAN_NUM];
     int32_t cnvSumm[ACQ_CHAN_NUM];
     double sensorScale[ACQ_CHAN_NUM];
+    uint8_t onChann;
     //vReference = 500000uV - voltage from mux calibration chanel
     double vReference;
 

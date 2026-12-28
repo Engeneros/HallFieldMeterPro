@@ -57,7 +57,12 @@ SHELL_CMD_REGISTER(_, NULL, "Terminal String Process", cmd_my_test);
 
 #define ADC_THREAD_PRIORITY 9
 struct k_thread adc_thread_data;
-K_KERNEL_STACK_MEMBER(adc_thread_stack, 2048); 
+K_KERNEL_STACK_MEMBER(adc_thread_stack, 2048);
+
+// #define BKG_THREAD_PRIORITY 14
+// struct k_thread bkg_thread_data;
+// K_KERNEL_STACK_MEMBER(bkg_thread_stack, 1048); 
+
 union timeToInt
 {
     int64_t time;
@@ -67,28 +72,68 @@ union timeToInt
 static const unsigned int TIME_SIZE = sizeof(timeToInt)/sizeof(int32_t);
 void adc_thread_entry(void *arg1, void *arg2, void *arg3)
 {
+    static struct k_spinlock status_lock;
+     k_spinlock_key_t key;
     AdcSequencer* sqr = getAdcSequencer();
-    GPO* grn = getGreenLED();
+    // GPO* grn = getGreenLED();
     GPO* extY = getExtYellowLED();
     sqr->start();
     k_msleep(1200);
 //    adData size is number of ADC chanal + size of time in doubleWords  
-    int32_t adData[TEMPERATURE + 1 + TIME_SIZE];
+    int32_t adData[ACQ_CHAN_NUM]; //[TEMPERATURE + 1 + TIME_SIZE];
     timeToInt sTime;
- 
+    uint16_t statRg, statConnBits;
+    const uint16_t HALL_SENS_CONNECTED = 1 << 5;
+    const uint16_t PT1000_CONNECTED = 1 << 6;
+    const uint16_t CLEAR_CONN_BITS =  ~(3 << 5);
     while(1) 
     {
-        grn->toggle();
+//        grn->toggle();
         extY->toggle();
-        sTime.time = sqr->getDataT(adData, HALL_SENS_L, TEMPERATURE);
-        sqr->getData(adData, HALL_SENS_L, TEMPERATURE);
+    //    sTime.time = sqr->getDataT(adData, HALL_SENS_L, TEMPERATURE);
+    //    sqr->getData(adData, HALL_SENS_L, TEMPERATURE);
+        //sqr->getQ(adData); ////getUVData(adData);
+        sqr->getUVData(adData);
         adData[TEMPERATURE + 1] = sTime.dw[1];
         adData[TEMPERATURE + 2] = sTime.dw[0];
         refresh_input_regs(adData, HALL_SENS_L,  TEMPERATURE + TIME_SIZE);
-        k_msleep(6000);
+        statConnBits = ((adData[HALL_CURRENT] > 400000) && (adData[HALL_CURRENT] < 440000))?  HALL_SENS_CONNECTED : 0;
+        statConnBits |= ((adData[TEMPERATURE] > 1000000) && (adData[TEMPERATURE] < 1300000))? PT1000_CONNECTED : 0;
+        key = k_spin_lock(&status_lock);
+        statRg = CLEAR_CONN_BITS & copyInpReg16b(IR_STATUS);
+        statRg |= statConnBits;
+        refreshInpReg16b(statRg, IR_STATUS);
+        k_spin_unlock(&status_lock, key);
+
+        k_msleep(50);
     }
 
 }
+
+// void bkg_thread_entry(void *arg1, void *arg2, void *arg3)
+// {
+// //    AdcSequencer* sqr = getAdcSequencer();
+//     GPO* grn = getGreenLED();
+//     double counter = 0.01;
+//     k_msleep(1);
+// //    adData size is number of ADC chanal + size of time in doubleWords   
+//     while(1) 
+//     {
+//         if (counter < 0.001)
+//         {
+//             counter += 3000;
+//             grn->toggle();
+//         }
+//         else if (counter > 1)
+//             counter /= 1.001;     
+//         else 
+//         {
+//             counter *= counter;
+//             counter -= 0.00000001;            
+//         }
+//         k_msleep(1);
+//     }
+// }
 
 int main(void)
 {
@@ -97,6 +142,8 @@ int main(void)
     ctlHR  regHCtl;
     uint16_t  autoClbT;
     GPO* yellow = getYellowLED();
+    GPO* currCtl = getHSCurrCtlPin();
+    currCtl->setOff();//Hall sensors current BypassOff current tosensor ON ()
     k_msleep(100);
     k_tid_t adc_tid = k_thread_create(&adc_thread_data,
                                           adc_thread_stack,
@@ -110,7 +157,7 @@ int main(void)
     if (adc_tid)
         printk("adc thread created.\n");
 
-    printk("--1ABA-V14 ADC work wo MB  System started. type '_ <your_string>'in terminal.\n");
+    printk("--1AC16-V18 ADCch in uV to Eht type '_ <your_string>'in terminal.\n");
     printk("System started. type '_ <your_string>'in terminal.\n");
     printk("Type '_ <your_string>'in terminal.\n");
     k_msleep(100);
@@ -124,6 +171,22 @@ int main(void)
         k_msleep(20);
 
     AdcSequencer* adSqr = getAdcSequencer();
+
+
+    // k_tid_t bkg_tid = k_thread_create(&bkg_thread_data,
+    //                                       bkg_thread_stack,
+    //                                       K_THREAD_STACK_SIZEOF(bkg_thread_stack),
+	// 									  bkg_thread_entry,
+    //                                       NULL, NULL, NULL,
+    //                                       BKG_THREAD_PRIORITY,
+    //                                       0,
+    //                                       K_NO_WAIT); // Старт немедленно
+
+    // if (bkg_tid)
+    //     printk("backGround thread created.\n");
+    uint8_t adChOn = 0xf, adChPrev = 0xf;
+    bool hsCurr = true, hsCurrPrev = true;
+    
     while(true)
     {           
         yellow->setOn();
@@ -134,7 +197,19 @@ int main(void)
         // autoClbT =  clbTimeRd(); //==uncomment for autoclb
         // adSqr->autoClbSetT(autoClbT);
         regHCtl.word = getControlHR();
+        adChOn = regHCtl.word & 0xf;
+        if(adChOn != adChPrev)
+        {
+            adChPrev = adChOn;
+            adSqr->switchCnanns(adChOn);
+        }
 //        printk("ctlRg=%d -- ", regHCtl.word);
+        hsCurr = ((regHCtl.word & 0x10)==0)? false : true;
+        if(hsCurr != hsCurrPrev)
+        {
+            hsCurrPrev = hsCurr;
+            currCtl->set(!hsCurr);
+        }
         if(regHCtl.b.startClb != 0)
         {
              adSqr->calibrateStart();

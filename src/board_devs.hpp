@@ -17,6 +17,7 @@ static const double MAX_REF_V = 600000;//uV
     GPO* getExtYellowLED();
     GPO* getExtAmbrLED();
     GPO* getDRDoubler();
+    GPO* getHSCurrCtlPin();
 
     class AbstractADC;
     class AdcSequencer;
