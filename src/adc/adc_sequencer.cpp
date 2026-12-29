@@ -438,12 +438,12 @@ void AdcSequencer::getUVData(int32_t* dataOut)
             tmSumm *= uVperQuant[ch];//*(static_cast<double>(cnvSumm[ch])/static_cast<double>(cnvNum[ch]));
             tmSumm /= tmN;
            // tmSumm -= static_cast<double>(sensorShift[ch]);
-//            tmSumm *= sensorScale[ch];
+            //            tmSumm *= sensorScale[ch];
             dataOut[ch] = static_cast<int32_t>(tmSumm);
-//            summ = static_cast<int32_t>(tmSumm);
- //           key = k_spin_lock(&adc_lock);
- //           acqData[ch] = summ;
- //           k_spin_unlock(&adc_lock, key);
+        //            summ = static_cast<int32_t>(tmSumm);
+        //           key = k_spin_lock(&adc_lock);
+        //           acqData[ch] = summ;
+        //           k_spin_unlock(&adc_lock, key);
         }
 
 }

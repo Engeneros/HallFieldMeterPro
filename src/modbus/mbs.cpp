@@ -626,7 +626,7 @@ void modbus_start()
     input_regs[IR_STATUS] = ir.word;
     input_regs[IR_BRD_INFO] = 0x0000;///
     input_regs[IR_PROBE_INFO]  = 0x0110;///
-    input_regs[IR_FW_VERSION]  = 0x00BF;///
+    input_regs[IR_FW_VERSION]  = 0x00C0;///
     input_regs[IR_IFC_VERSION]  = 0x0000;///
     holding_regs[HR_CONTROL] = 0x1F;
     

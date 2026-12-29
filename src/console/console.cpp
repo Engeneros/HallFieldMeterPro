@@ -7,10 +7,10 @@
 //#define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))
 
 static const uint16_t HW_VERSION = 0;
-static const uint16_t FW_VERSION = 19;
+static const uint16_t FW_VERSION = 192;
 static const uint16_t IFC_VERSION = 0;
 static const char HW_DATE [] = "02.26";
-static const char FW_DATE [] = "28.12.26";
+static const char FW_DATE [] = "29.12.26";
 static const char IFC_DATE [] = "02.10.26";
 static const char LAST_EVENTS [] = "Channels & current on & Off";
 

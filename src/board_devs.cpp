@@ -216,11 +216,19 @@ Console* getConsole()
 
 #include "mem.hpp"
 const struct device *eeprom_dev = DEVICE_DT_GET(DT_NODELABEL(eeprom_at24));
+const struct device *probe_eeprom = DEVICE_DT_GET(DT_NODELABEL(ext_eeprom_at24));
 AbstractMem* getBrdEEprom()
 {
     static Mem ee = Mem(eeprom_dev);
     return static_cast<AbstractMem*>(&ee);
 }
+
+AbstractMem* getProbeEEprom()
+{
+    static Mem ee = Mem(probe_eeprom);
+    return static_cast<AbstractMem*>(&ee);
+}
+
 
 #include "uni_time.hpp"
 UniTime* getBrdTime()

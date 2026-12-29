@@ -35,8 +35,11 @@ static const double MAX_REF_V = 600000;//uV
     AbstractADC* getZeroMeter();
     AbstractADC* getRefPlusMeter();
     AbstractADC* getRefMinusMeter();
+
     class AbstractMem;
     AbstractMem* getBrdEEprom();
+    AbstractMem* getProbeEEprom();
+
     class UniTime;
     UniTime* getBrdTime();
 #endif

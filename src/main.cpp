@@ -25,6 +25,7 @@
 #include "adc_sequencer.hpp"
 #include "mbs.hpp"
 #include "console.hpp"
+//#include "mem.hpp"
 #include "abstract_mem.hpp"
 #include "uni_time.hpp"
 
@@ -88,10 +89,9 @@ void adc_thread_entry(void *arg1, void *arg2, void *arg3)
     const uint16_t CLEAR_CONN_BITS =  ~(3 << 5);
     while(1) 
     {
-//        grn->toggle();
         extY->toggle();
-    //    sTime.time = sqr->getDataT(adData, HALL_SENS_L, TEMPERATURE);
-    //    sqr->getData(adData, HALL_SENS_L, TEMPERATURE);
+        //sTime.time = sqr->getDataT(adData, HALL_SENS_L, TEMPERATURE);
+        //sqr->getData(adData, HALL_SENS_L, TEMPERATURE);
         //sqr->getQ(adData); ////getUVData(adData);
         sqr->getUVData(adData);
         adData[TEMPERATURE + 1] = sTime.dw[1];
@@ -104,7 +104,6 @@ void adc_thread_entry(void *arg1, void *arg2, void *arg3)
         statRg |= statConnBits;
         refreshInpReg16b(statRg, IR_STATUS);
         k_spin_unlock(&status_lock, key);
-
         k_msleep(50);
     }
 
@@ -187,10 +186,28 @@ int main(void)
     uint8_t adChOn = 0xf, adChPrev = 0xf;
     bool hsCurr = true, hsCurrPrev = true;
     
+    uint32_t addrCnt = 0;
+    double probeDataRd, probeDataWr = 1.01;
+    AbstractMem* extM = getProbeEEprom();
+    int retCode;
+ 
     while(true)
     {           
         yellow->setOn();
-        k_msleep(100);
+        retCode = extM->read(addrCnt, &probeDataRd);
+        printk("-ret = %d; Addr = %d; dataRd%f;\n", retCode, addrCnt, probeDataRd);
+        retCode = extM->write(addrCnt, probeDataWr);
+        printk("+ret = %d; Addr = %d; dataWr%f;\n", retCode, addrCnt, probeDataWr);
+        retCode = extM->read(addrCnt, &probeDataRd);
+        printk("=ret = %d; Addr = %d; dataRd%f;\n", retCode, addrCnt, probeDataRd);
+        printk("================================================\n");
+        printk("\n");
+        addrCnt += 64;
+        if (addrCnt > 192)
+            addrCnt = 0;
+        probeDataWr += 1.0001;            
+
+        k_msleep(1000);
         yellow->setOff();
         k_msleep(400);
         
@@ -203,7 +220,7 @@ int main(void)
             adChPrev = adChOn;
             adSqr->switchCnanns(adChOn);
         }
-//        printk("ctlRg=%d -- ", regHCtl.word);
+        //printk("ctlRg=%d -- ", regHCtl.word);
         hsCurr = ((regHCtl.word & 0x10)==0)? false : true;
         if(hsCurr != hsCurrPrev)
         {
@@ -219,7 +236,7 @@ int main(void)
              regHCtl.b.startClb = 0;
              setControlHR(regHCtl.word);
         }  
-//        (regHCtl.b.clbAutoEn == 0)? adSqr->autoClbDisable() : adSqr->autoClbEnable(); //==uncomment for autoclb
+        // (regHCtl.b.clbAutoEn == 0)? adSqr->autoClbDisable() : adSqr->autoClbEnable(); //==uncomment for autoclb
         //printk("=%d \n", regHCtl.word);
              
     }
